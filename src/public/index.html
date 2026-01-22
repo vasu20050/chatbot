@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>MoodLift AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet"/>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        /* Custom scrollbar for chat */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col p-4">
+    
+    <!-- Header -->
+    <header class="flex justify-between items-center mb-6 p-4 bg-gray-800 rounded-xl shadow-lg border border-gray-700">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">✨</span>
+            <h1 class="text-xl font-bold text-teal-400 tracking-wide">MoodLift AI</h1>
+        </div>
+        <button id="camera-toggle" class="bg-teal-600 hover:bg-teal-500 text-white px-5 py-2 rounded-lg font-semibold transition-all shadow-lg flex items-center gap-2">
+            <span>Start Camera</span> 📸
+        </button>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 max-w-7xl mx-auto w-full">
+        
+        <!-- Left: Camera & Stats -->
+        <div class="flex flex-col gap-4">
+            <!-- Camera Feed -->
+            <div class="relative bg-black rounded-xl overflow-hidden aspect-video border-2 border-gray-700 shadow-2xl group">
+                <video id="webcam-feed" autoplay muted playsinline class="w-full h-full object-cover transform scale-x-[-1] hidden"></video>
+                
+                <!-- Placeholder / Loading State -->
+                <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 bg-gray-900/50 backdrop-blur-sm">
+                    <span class="text-4xl mb-4">📷</span>
+                    <p>Camera is currently off</p>
+                </div>
+                
+                <!-- Overlay Stats (Only visible when streaming) -->
+                <div id="stats-overlay" class="absolute top-4 left-4 flex flex-col gap-2 transition-opacity duration-300 opacity-0">
+                    <div class="flex items-center gap-2">
+                        <span id="vibe-text" class="px-3 py-1 bg-teal-500/90 backdrop-blur-md text-white font-bold rounded-full text-sm shadow-lg border border-teal-400/50">
+                            Vibe: Waiting...
+                        </span>
+                    </div>
+                    <span id="focus-score" class="self-start px-3 py-1 bg-black/60 backdrop-blur-md text-gray-200 font-medium rounded-full text-xs border border-white/10">
+                        Focus: --%
+                    </span>
+                </div>
+            </div>
+
+            <!-- AI Insight Box -->
+            <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-lg relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10">
+                    <svg class="w-16 h-16 text-teal-400" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"></path></svg>
+                </div>
+                <h3 class="text-teal-400 font-bold mb-2 uppercase text-xs tracking-wider">Live Insight</h3>
+                <p id="bio-feedback" class="text-gray-300 text-lg leading-relaxed">Enable the camera to receive real-time emotional feedback...</p>
+            </div>
+        </div>
+
+        <!-- Right: Chat Interface -->
+        <div class="flex flex-col bg-gray-800 rounded-xl border border-gray-700 shadow-2xl overflow-hidden h-[600px] lg:h-auto">
+            <!-- Chat Header -->
+            <div class="p-4 bg-gray-800 border-b border-gray-700 shadow-sm z-10">
+                <h2 class="font-semibold text-gray-200">Mood Assistant</h2>
+                <p class="text-xs text-gray-500">Powered by Gemini 1.5 Flash</p>
+            </div>
+
+            <!-- Messages Area -->
+            <div id="chat-container" class="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-gray-900/50">
+                <div class="self-start bg-gray-700 text-gray-200 px-4 py-3 rounded-2xl rounded-tl-none max-w-[85%] shadow-md">
+                    👋 Hi there! I'm MoodLift. I can see you and chat with you. Turn on your camera and let's talk!
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-4 bg-gray-800 border-t border-gray-700 flex gap-2">
+                <input id="message-input" type="text" placeholder="Type a message..." 
+                    class="flex-1 bg-gray-900 border border-gray-600 rounded-xl px-4 py-3 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition-all text-white placeholder-gray-500">
+                <button id="send-btn" class="bg-teal-600 hover:bg-teal-500 text-white px-6 py-2 rounded-xl font-bold transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                    Send
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // DOM Elements
+        const video = document.getElementById('webcam-feed');
+        const placeholder = document.getElementById('camera-placeholder');
+        const statsOverlay = document.getElementById('stats-overlay');
+        const toggleBtn = document.getElementById('camera-toggle');
+        const vibeText = document.getElementById('vibe-text');
+        const focusScore = document.getElementById('focus-score');
+        const feedback = document.getElementById('bio-feedback');
+        const chatBox = document.getElementById('chat-container');
+        const input = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        let isStreaming = false;
+        let currentVibe = "Neutral";
+        let intervalId = null;
+
+        // 1. Camera Logic
+        toggleBtn.addEventListener('click', async () => {
+            if (!isStreaming) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    video.srcObject = stream;
+                    video.onloadedmetadata = () => {
+                        video.classList.remove('hidden');
+                        placeholder.classList.add('hidden');
+                        statsOverlay.classList.remove('opacity-0');
+                        toggleBtn.innerHTML = `<span>Stop Camera</span> ⏹️`;
+                        toggleBtn.classList.replace('bg-teal-600', 'bg-red-600');
+                        toggleBtn.classList.replace('hover:bg-teal-500', 'hover:bg-red-500');
+                        isStreaming = true;
+                        startAnalysis();
+                    };
+                } catch (e) {
+                    alert("Unable to access camera. Please allow permissions.");
+                    console.error(e);
+                }
+            } else {
+                const tracks = video.srcObject.getTracks();
+                tracks.forEach(t => t.stop());
+                video.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                statsOverlay.classList.add('opacity-0');
+                toggleBtn.innerHTML = `<span>Start Camera</span> 📸`;
+                toggleBtn.classList.replace('bg-red-600', 'bg-teal-600');
+                toggleBtn.classList.replace('hover:bg-red-500', 'hover:bg-teal-500');
+                isStreaming = false;
+                clearInterval(intervalId);
+            }
+        });
+
+        // 2. Capture & Analyze (OPTIMIZED)
+        function startAnalysis() {
+            intervalId = setInterval(async () => {
+                if (!isStreaming) return;
+
+                // Create a temporary canvas
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+
+                // OPTIMIZATION: Resize image to max 640px width to reduce payload size
+                // This makes the API call significantly faster
+                const aspectRatio = video.videoHeight / video.videoWidth;
+                const targetWidth = 640;
+                const targetHeight = targetWidth * aspectRatio;
+
+                canvas.width = targetWidth;
+                canvas.height = targetHeight;
+
+                // Draw the video frame to the canvas (resized)
+                ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+
+                // Convert to Base64 (JPEG at 70% quality)
+                const base64 = canvas.toDataURL('image/jpeg', 0.7);
+
+                // UI feedback that we are sending data
+                vibeText.innerHTML = `Scanning... <span class="animate-pulse">🔴</span>`;
+
+                try {
+                    const res = await fetch('/api/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image: base64 })
+                    });
+                    
+                    if (!res.ok) throw new Error('API Error');
+                    
+                    const data = await res.json();
+                    
+                    // Update State
+                    currentVibe = data.vibe;
+                    
+                    // Update UI
+                    vibeText.textContent = `Vibe: ${data.vibe}`;
+                    focusScore.textContent = `Focus: ${data.focusScore}%`;
+                    feedback.textContent = data.feedback;
+                    
+                } catch (e) {
+                    console.error("Analysis failed:", e);
+                    vibeText.textContent = "Vibe: Error ⚠️";
+                }
+            }, 6000); // 6 seconds interval
+        }
+
+        // 3. Chat Logic
+        async function sendMessage() {
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Disable input while sending
+            input.disabled = true;
+            sendBtn.disabled = true;
+
+            addMsg(text, 'user');
+            input.value = '';
+
+            try {
+                // Show typing indicator
+                const typingDiv = addTypingIndicator();
+
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text, vibe: currentVibe })
+                });
+
+                // Remove typing indicator
+                chatBox.removeChild(typingDiv);
+
+                if (!res.ok) throw new Error('Chat API Error');
+
+                const data = await res.json();
+                addMsg(data.reply, 'ai');
+            } catch (e) {
+                addMsg("I'm having trouble connecting to the server right now.", 'ai');
+            } finally {
+                input.disabled = false;
+                sendBtn.disabled = false;
+                input.focus();
+            }
+        }
+
+        function addMsg(text, sender) {
+            const div = document.createElement('div');
+            const isUser = sender === 'user';
+            
+            div.className = isUser 
+                ? "self-end bg-teal-600 text-white px-4 py-2 rounded-2xl rounded-tr-none max-w-[85%] shadow-md transform transition-all hover:scale-[1.02]"
+                : "self-start bg-gray-700 text-gray-200 px-4 py-2 rounded-2xl rounded-tl-none max-w-[85%] shadow-md";
+            
+            div.textContent = text;
+            chatBox.appendChild(div);
+            scrollToBottom();
+            return div;
+        }
+
+        function addTypingIndicator() {
+            const div = document.createElement('div');
+            div.className = "self-start bg-gray-700 px-4 py-3 rounded-2xl rounded-tl-none shadow-md flex gap-1 items-center";
+            div.innerHTML = `
+                <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></span>
+                <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></span>
+                <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.4s"></span>
+            `;
+            chatBox.appendChild(div);
+            scrollToBottom();
+            return div;
+        }
+
+        function scrollToBottom() {
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // Event Listeners
+        sendBtn.addEventListener('click', sendMessage);
+        input.addEventListener('keypress', (e) => e.key === 'Enter' && sendMessage());
+    </script>
+</body>
+</html>
